@@ -29,6 +29,12 @@ test('confirmed status and actionable errors render safely', () => {
     assert.match(html, /Falta foto &lt;img&gt;/);
     assert.doesNotMatch(html, /<script>/);
 });
+test('v2 explains bounded queue waiting without claiming confirmation or extending membership', () => {
+    const html = context.renderAccessRecovery({protocol_version:2, targets:[{state:'sent'}]}, escape, translate);
+    assert.match(html,/espera en cola no consume/);
+    assert.match(html,/vigencia original/);
+    assert.doesNotMatch(html,/Confirmada por el equipo/);
+});
 test('rejected, expired, superseded and empty results never use a green success notice', () => {
     for (const targets of [[], ...['failed', 'expired', 'superseded'].map(state => [{state}]),
         [{state:'confirmed'}, {state:'failed'}]]) {
@@ -65,6 +71,14 @@ test('checking status does not enqueue another recovery or payment', async () =>
     assert.equal(f.calls.filter(row=>row[0]==='recover').length,0);
     assert.equal(f.actionButton.disabled,false);
 });
+for (const [action, rpc] of [['resync-access', 'fetchResyncAccess'], ['check-resync-access', 'fetchAccessRecoveryStatus']]) {
+    test(`${action} exposes the actionable RPC message instead of the generic server error`, async () => {
+        const f = fixture({[rpc]: async () => {throw {message:'Odoo Server Error', data:{message:'Gateway no disponible; intenta de nuevo.'}};}});
+        await f.handlers[action]({actionButton:f.actionButton});
+        assert.equal(f.state.formError, 'Gateway no disponible; intenta de nuevo.');
+        assert.equal(f.state.formNotice, undefined);
+    });
+}
 test('a late recovery response does not overwrite another customer', async () => {
     let resolve;
     const pending = new Promise(done=>{resolve=done;});
