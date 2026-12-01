@@ -2770,3 +2770,42 @@ si cambia la suscripcion o el pago. No se ejecuto ninguna reparacion de datos.
   pendiente de una autorizacion posterior, no se intenta desde staging.
 - Main, produccion, pagos reales, vigencias reales, payroll, importador bancario
   y `outputs/` fuera de alcance y sin cambios.
+
+## 2026-12-01 - Liberacion autorizada de recuperacion v2 a produccion
+
+- Autorizacion explicita del usuario: merge, push, build y upgrade de WGS y
+  gateway, sin modificar pagos ni vigencias; `outputs/` excluido.
+- WGS: merge selectivo `25d9516`, sobre `a4e8ba3`. Se promovieron exclusivamente
+  `72cc33e`, `e47d771`, `f31034b` mediante rama aislada. El diff funcional de
+  los tres modulos y sus tests coincide con staging; no se incluyeron los
+  cambios pendientes de compras/caja, payroll ni importador bancario.
+- Gateway: main avanzo de `56a1448` a `6c56d47`, compilado desde ese main con
+  Go 1.25.4, linux/amd64 y CGO deshabilitado. Binario productivo SHA-256:
+  `3889a1df94f770c182baff99a3c4af9315d643a2df4f5707d29c74f01e1d34e1`.
+- Pruebas repetidas sobre los arboles exactos a liberar: 75 JS aprobadas y
+  136 Go con `-race`, sin fallos. Suite ORM previa: 341 aprobadas; no se
+  ejecutaron suites, ventas de prueba ni recuperaciones contra produccion.
+- Gateway desplegado primero, version `0.2.2`. Binario y estado previo
+  respaldados en `/var/backups/adms-server/20261201-v022` (privado, servidor).
+  Se conservaron configuracion, cursores, cinco equipos, puertos 8080/8081,
+  intervalo 120 s y presupuesto de cinco fotos por ciclo. Sin filtro QA.
+- CloudPepper actualizo el repo main productivo de `a4e8ba3` a `25d9516`.
+  Respaldo programado completo disponible: 30/nov/2026 23:06, mostrado por
+  CloudPepper. No se restauro ninguna base ni se ejecutaron reparaciones.
+- Upgrade controlado de solo `access_control_api` y
+  `witann_group_subscriptions_pos`, con servicio Odoo detenido brevemente y
+  crons deshabilitados en el proceso de upgrade. Base WGS sin upgrade.
+- Huellas y conteos antes/despues identicos para: 3,939 ordenes de venta,
+  4,377 lineas de venta, 17,681 tickets POS, 30,393 lineas POS, 18,625 pagos,
+  3,946 relaciones de participantes, 207 contratos domiciliados y 2,484 cuotas.
+  Se compararon planes, fechas, importes, descuentos, estados y vinculos de
+  pago; no solo conteos. Evidencia privada en
+  `/var/backups/wgs/20261201-resync-v2`, sin exportar valores de clientes.
+- Verificacion por ORM y navegador: Access API `19.0.2.0.89`, WGS POS
+  `19.0.1.6.28`, base WGS `19.0.1.1.63`, todos instalados. Negociacion
+  autenticada de recuperacion devuelve protocolo 2; servicios Odoo/gateway
+  activos y HTTP del portal 200. No se emitieron comandos de recuperacion ni
+  consultas de inventario fisico durante esta liberacion.
+- Las pruebas de reconocimiento/paso fisico no forman parte del despliegue.
+  Las notas anteriores de "solo staging" describen la autorizacion anterior;
+  esta entrada registra su promocion explicitamente aprobada.
