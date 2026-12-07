@@ -30,7 +30,8 @@ class PurchaseOrder(models.Model):
 
     def _witann_apply_cash_to_bills(self, bills):
         self = self.with_context(clean_context(self.env.context))
-        bills = bills.with_env(self.env).filtered(lambda b: b.state == 'posted' and b.move_type == 'in_invoice')
+        bills = bills.with_env(self.env).filtered(
+            lambda b: b.state == 'posted' and b.move_type in ('in_invoice', 'in_receipt'))
         self._witann_lock_cash()
         links = self.witann_cash_link_ids.filtered(lambda r: r.state == 'active' and r.remaining_amount > 0)
         if not links or not bills:

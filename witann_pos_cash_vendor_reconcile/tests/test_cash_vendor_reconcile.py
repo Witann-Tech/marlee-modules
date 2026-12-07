@@ -1,7 +1,12 @@
+from types import SimpleNamespace
+
+from lxml import etree
+
 from odoo import Command, fields
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import Form, new_test_user, tagged
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
+from odoo.tools.safe_eval import safe_eval
 
 
 @tagged('post_install', '-at_install')
@@ -84,7 +89,7 @@ class TestCashVendorReconcile(CommonPosTest):
             'amount': -amount, 'date': fields.Date.today(), 'payment_ref': name + ' vendor cash out',
         })
 
-    def _cash_basis_bill(self, amount=100):
+    def _cash_basis_bill(self, amount=100, **values):
         data = self.company_data
         company = data['company']
         company.tax_exigibility = True
@@ -109,7 +114,90 @@ class TestCashVendorReconcile(CommonPosTest):
             'name': 'Taxed supplies', 'price_unit': amount,
             'account_id': data['default_account_expense'].id,
             'tax_ids': [Command.set(tax.ids)],
-        })])
+        })], **values)
+
+    def _selectable_vendor_documents(self, cash, partner=None):
+        view = self.env.ref('witann_pos_cash_vendor_reconcile.view_cash_vendor_reconcile_form')
+        definition = self.env['witann.pos.cash.vendor.reconcile'].get_view(view_id=view.id, view_type='form')
+        domain = etree.fromstring(definition['arch']).xpath("//field[@name='bill_id']")[0].get('domain')
+        parent = SimpleNamespace(accounting_company_id=cash.company_id.root_id.id,
+                                 currency_id=cash.currency_id.id, partner_id=(partner or self.vendor).id)
+        return self.env['account.move'].with_context(cash.env.context).search(safe_eval(domain, {'parent': parent}))
+
+    def test_vendor_receipt_is_selectable_paid_and_undoable(self):
+        receipt, cash = self._bill(150, move_type='in_receipt'), self._cash_out(150)
+        self.assertIn(receipt, self._selectable_vendor_documents(cash))
+        original = (cash.move_id.id, cash.amount, cash.payment_ref, cash.pos_session_id.id)
+        payment_count = self.env['account.payment'].search_count([])
+        self._wizard(cash, [(receipt, 150)]).action_reconcile()
+        self.assertEqual(receipt.payment_state, 'paid')
+        self.assertEqual(cash.witann_vendor_bill_ids, receipt)
+        self.assertEqual(cash.witann_vendor_reconciliation_state, 'reconciled')
+        cash.action_witann_undo_vendor_reconciliation()
+        self.assertEqual(receipt.amount_residual, 150)
+        self.assertEqual(cash.witann_vendor_reconciliation_state, 'pending')
+        self._wizard(cash, [(receipt, 150)]).action_reconcile()
+        self.assertEqual(receipt.payment_state, 'paid')
+        self.assertEqual(original, (cash.move_id.id, cash.amount, cash.payment_ref, cash.pos_session_id.id))
+        self.assertEqual(payment_count, self.env['account.payment'].search_count([]))
+
+    def test_one_cash_out_can_pay_invoice_and_vendor_receipt(self):
+        bill, receipt, cash = self._bill(60), self._bill(100, move_type='in_receipt'), self._cash_out()
+        self._wizard(cash, [(bill, 60), (receipt, 40)]).action_reconcile()
+        self.assertEqual(bill.payment_state, 'paid')
+        self.assertEqual(receipt.payment_state, 'partial')
+        self.assertEqual(receipt.amount_residual, 60)
+        self.assertEqual(cash.witann_vendor_bill_ids, bill | receipt)
+        cash.action_witann_undo_vendor_reconciliation()
+        self.assertEqual(bill.amount_residual, 60)
+        self.assertEqual(receipt.amount_residual, 100)
+
+    def test_parent_cash_basis_vendor_receipt_paid_from_branch(self):
+        receipt = self._cash_basis_bill(move_type='in_receipt')
+        cash = self._branch_cash('Receipt branch', amount=58)
+        self.assertIn(receipt, self._selectable_vendor_documents(cash))
+        self._wizard(cash, [(receipt, 58)]).action_reconcile()
+        self.assertEqual(receipt.amount_residual, 58)
+        caba = self.env['account.move'].with_context(cash.env.context).search([
+            ('tax_cash_basis_origin_move_id', '=', receipt.id)])
+        self.assertEqual(len(caba), 1)
+        self.assertFalse(caba.statement_line_id)
+        self.assertEqual(caba.company_id, receipt.company_id)
+        cash.action_witann_undo_vendor_reconciliation()
+        self.assertEqual(receipt.amount_residual, 116)
+
+    def test_purchase_vendor_receipt_applies_and_respects_reset_guard(self):
+        order, cash = self._purchase_order(150), self._cash_out(150)
+        link = self._reserve(cash, order)
+        receipt = self._purchase_bill(order)
+        receipt.move_type = 'in_receipt'
+        receipt.action_post()
+        self.assertEqual(receipt.payment_state, 'paid')
+        self.assertEqual(link.applied_amount, 150)
+        self.assertEqual(link.remaining_amount, 0)
+        with self.assertRaises(UserError), self.cr.savepoint():
+            receipt.button_draft()
+        cash.action_witann_undo_vendor_reconciliation()
+        self.assertEqual(link.remaining_amount, 150)
+        order.action_witann_apply_cash()
+        self.assertEqual(receipt.payment_state, 'paid')
+        cash.action_witann_undo_vendor_reconciliation()
+        receipt.button_draft()
+        receipt.action_post()
+        self.assertEqual(receipt.payment_state, 'paid')
+
+    def test_receipt_selector_retains_type_partner_and_state_filters(self):
+        cash = self._cash_out()
+        draft = self._bill(move_type='in_receipt')
+        draft.button_draft()
+        other_vendor = self._bill(partner=self.partner_mobt, move_type='in_receipt')
+        refund = self._bill(move_type='in_refund')
+        customer = self._bill(move_type='out_receipt', journal_id=self.company_data['default_journal_sale'].id)
+        candidates = self._selectable_vendor_documents(cash)
+        for document in (draft, other_vendor, refund, customer):
+            self.assertNotIn(document, candidates)
+            with self.assertRaises(UserError), self.cr.savepoint():
+                self._wizard(cash, [(document, 100)]).action_reconcile()
 
     def test_parent_cash_basis_bill_paid_from_branch_with_wizard_context(self):
         bill = self._cash_basis_bill()

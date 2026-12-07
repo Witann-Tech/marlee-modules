@@ -27,6 +27,10 @@ Una salida puede aplicarse a varias facturas del mismo proveedor; una factura pu
 recibir varias salidas. Una aplicación menor que el saldo deja la factura con pago
 parcial. Solo el saldo completamente conciliado produce el estado nativo `paid`.
 Se admiten sesiones abiertas y cerradas y salidas históricas que sigan en suspenso.
+Desde `19.0.1.2.1`, el selector y la conciliación también admiten recibos de
+proveedor publicados (`in_receipt`), con los mismos controles que las facturas.
+Se incluyen en el saldo aplicado de las OC, su aplicación automática y la
+reversión. Los recibos de cliente y las notas de crédito continúan excluidos.
 Desde la versión `19.0.1.1.0` se permiten conciliaciones entre la matriz y sus
 sucursales, o entre sucursales de una misma matriz, usando la jerarquía nativa
 `res.company.root_id`. Esta regla se aplica a cualquier empresa, sin nombres o

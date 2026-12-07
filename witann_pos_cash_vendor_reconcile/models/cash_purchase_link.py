@@ -31,7 +31,7 @@ class CashPurchaseLink(models.Model):
         # accounting rights and active companies; no elevated writes are used.
         for link in self:
             partials = link.statement_line_id.move_id.line_ids.matched_credit_ids.filtered(
-                lambda p: p.credit_move_id.move_id.move_type == 'in_invoice')
+                lambda p: p.credit_move_id.move_id.move_type in ('in_invoice', 'in_receipt'))
             link.applied_amount = link.currency_id.round(sum(partials.mapped('amount'))) if link.state == 'active' else 0
             link.remaining_amount = max(0, link.currency_id.round(link.amount - link.applied_amount)) if link.state == 'active' else 0
 

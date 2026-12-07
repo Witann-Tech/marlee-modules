@@ -47,7 +47,7 @@ class AccountBankStatementLine(models.Model):
             counterparts = (
                 other.matched_credit_ids.credit_move_id
                 | other.matched_debit_ids.debit_move_id)
-            bills = counterparts.move_id.filtered(lambda m: m.move_type == 'in_invoice')
+            bills = counterparts.move_id.filtered(lambda m: m.move_type in ('in_invoice', 'in_receipt'))
             line.witann_vendor_bill_ids = bills
             is_cash_out = (line.pos_session_id and line.amount < 0
                            and line.journal_id.type == 'cash' and line.state == 'posted')
@@ -160,10 +160,10 @@ class AccountBankStatementLine(models.Model):
         total = 0.0
         validated = []
         for bill, amount in allocations:
-            if (bill.state != 'posted' or bill.move_type != 'in_invoice'
+            if (bill.state != 'posted' or bill.move_type not in ('in_invoice', 'in_receipt')
                     or bill.company_id.root_id != accounting_company or bill.currency_id != currency):
                 raise UserError(_(
-                    'Selecciona facturas publicadas de proveedor de la misma empresa matriz '
+                    'Selecciona facturas o recibos publicados de proveedor de la misma empresa matriz '
                     'o sus sucursales, en la moneda de la salida.'))
             if not math.isfinite(amount) or currency.compare_amounts(amount, 0) <= 0:
                 raise UserError(_('Cada importe debe ser positivo.'))
