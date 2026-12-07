@@ -5,7 +5,8 @@ y `account`; no requiere los módulos de suscripciones.
 
 Staging actualizado a `19.0.1.2.1` el 7 de diciembre de 2026, con reservas para OC
 y conciliación de recibos de proveedor.
-Producción conserva `19.0.1.1.1`.
+Producción actualizada a `19.0.1.2.1` el 7 de diciembre de 2026.
+Ver el [reporte de producción](tests/PRODUCTION_RESULTS_2026-12-07.md).
 Ver el [reporte de recibos de proveedor](tests/STAGING_RECEIPTS_2026-12-07.md).
 Ver el [reporte del flujo de OC en staging](tests/STAGING_PURCHASE_2026-11-23.md).
 Ver el [reporte del hotfix de impuestos por pago](tests/CASH_BASIS_HOTFIX_2026-11-23.md),
@@ -159,3 +160,6 @@ concurrentes; aprobados localmente y con los runtimes de staging y producción.
 En `19.0.1.2.0`, el gate local y el runtime Enterprise de staging aprobaron
 **46 pruebas funcionales y cinco escenarios concurrentes**, incluida la
 publicación simultánea de facturas con una misma reserva de efectivo.
+En `19.0.1.2.1` se aprobaron **51 pruebas funcionales y cinco escenarios
+concurrentes** con el runtime productivo en una base desechable, seguidos de
+actualización y validación de lectura sobre producción.
