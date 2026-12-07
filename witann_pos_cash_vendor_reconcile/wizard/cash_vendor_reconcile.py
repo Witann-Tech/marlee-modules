@@ -65,7 +65,7 @@ class CashVendorReconcileLine(models.TransientModel):
     bill_id = fields.Many2one(
         # Exact-company consistency would reject a parent invoice paid by a
         # branch. The service enforces root equality and all native ACLs.
-        'account.move', string='Factura de proveedor', required=True)
+        'account.move', string='Factura o recibo de proveedor', required=True)
     bill_company_id = fields.Many2one(related='bill_id.company_id', string='Empresa de factura')
     invoice_date = fields.Date(related='bill_id.invoice_date', string='Fecha de factura')
     ref = fields.Char(related='bill_id.ref', string='Referencia proveedor')
