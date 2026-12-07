@@ -3,8 +3,10 @@
 Módulo independiente: `witann_pos_cash_vendor_reconcile`. Depende de `point_of_sale`
 y `account`; no requiere los módulos de suscripciones.
 
-Staging actualizado a `19.0.1.2.0` el 23 de noviembre de 2026, con reservas para OC.
+Staging actualizado a `19.0.1.2.1` el 7 de diciembre de 2026, con reservas para OC
+y conciliación de recibos de proveedor.
 Producción conserva `19.0.1.1.1`.
+Ver el [reporte de recibos de proveedor](tests/STAGING_RECEIPTS_2026-12-07.md).
 Ver el [reporte del flujo de OC en staging](tests/STAGING_PURCHASE_2026-11-23.md).
 Ver el [reporte del hotfix de impuestos por pago](tests/CASH_BASIS_HOTFIX_2026-11-23.md),
 el [reporte productivo inicial](tests/PRODUCTION_RESULTS_2026-11-23.md), el
